@@ -56,6 +56,7 @@ body.lock{overflow:hidden}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;width:100%;padding:12px 2px;
   background:none;border:0;border-bottom:1px solid var(--line);text-align:start}
 .item .nm{font-weight:500;overflow-wrap:anywhere}
+.ix{display:inline-block;min-width:1.6em;margin-inline-end:6px;color:var(--muted);font-size:.8em;font-weight:500;font-variant-numeric:tabular-nums}
 .item .nt{grid-column:1;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .item .pr{grid-column:2;grid-row:1/3;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .item .pv{display:block;font-family:var(--f-display);font-weight:600;font-size:18px;color:var(--accent)}
@@ -166,6 +167,8 @@ button.warnbar{display:block;width:100%;border:0;text-align:start;font:inherit;c
 .pdfroot td.wn{color:#a85a00;font-size:13px}
 .pdfroot td.nt{color:#555;font-size:12.5px;width:210px}
 .pdfroot td.pc{width:70px;text-align:center}
+.pdfroot td.ix{width:38px;text-align:center;color:#555;font-size:13px}
+.pdfroot tr.hd td.ix{color:#fff}
 .note{color:var(--muted);font-size:14px;margin:0 0 12px}
 </style>
 </head><body>
@@ -390,9 +393,10 @@ function dependsOn(sid,target,seen){
   return s.lines.some(function(l){var it=S.items.filter(function(i){return i.id===l.item})[0];return it&&it.sub&&(it.sub===target||dependsOn(it.sub,target,seen))});
 }
 function blocked(i){return view==='sub'&&i.sub&&(i.sub===cur||dependsOn(i.sub,cur,{}))}
-var SORTS=[['new','الأحدث'],['desc','الأغلى أولاً'],['asc','الأرخص أولاً']];
-function sortBy(list,mode,key){
+var SORTS=[['new','الأحدث'],['az','أبجدي'],['desc','الأغلى أولاً'],['asc','الأرخص أولاً']];
+function sortBy(list,mode,key,nameOf){
   if(mode==='new')return list;
+  if(mode==='az')return list.slice().sort(function(x,y){return String(nameOf(x)||'').localeCompare(String(nameOf(y)||''),'ar')});
   return list.slice().sort(function(x,y){var a=key(x),b=key(y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return mode==='desc'?b-a:a-b});
 }
 function sortChips(w,cur){
@@ -447,9 +451,9 @@ function stockList(){
     else{if(i.hidden)return false;if(chip==='noprice'&&i.price!=null)return false}
     return !q||norm(i.name+' '+i.note).indexOf(q)>-1;
   });
-  list=sortBy(list,stockSort,function(i){return i.price});
-  $('#stockList').innerHTML=list.length?list.map(function(i){
-    return '<li><button class="item" data-act="editItem" data-id="'+i.id+'"><span class="nm">'+esc(i.name)+(i.sub?'<span class="tag">تحضير</span>':'')+'</span>'+
+  list=sortBy(list,stockSort,function(i){return i.price},function(i){return i.name});
+  $('#stockList').innerHTML=list.length?list.map(function(i,n){
+    return '<li><button class="item" data-act="editItem" data-id="'+i.id+'"><span class="nm"><span class="ix">'+(n+1)+'</span>'+esc(i.name)+(i.sub?'<span class="tag">تحضير</span>':'')+'</span>'+
     (i.note?'<span class="nt">'+esc(i.note)+'</span>':'<span class="nt"></span>')+
     '<span class="pr">'+(i.price!=null?'<span class="pv">'+pr(i.price)+'</span><span class="pu">د.ع / '+U[i.unit].s+'</span>':'<span class="np">بدون سعر</span>')+'</span></button></li>';
   }).join(''):'<li><p class="empty">'+(q?'لا توجد مادة بهذا الاسم. اضغط "مادة جديدة" لإضافتها.':'لا توجد مواد هنا.')+'</p></li>';
@@ -509,11 +513,11 @@ function delItem(){
 /* ---------- recipes ---------- */
 function renderRecipes(m){
   var rs=S.recipes.map(function(r){return {r:r,c:calc(S,r)}});
-  rs=sortBy(rs,recSort,function(x){return x.c.per});
+  rs=sortBy(rs,recSort,function(x){return x.c.per},function(x){return x.r.name});
   m.innerHTML='<div class="top"><h1>الوصفات</h1><span>'+S.recipes.length+' وصفة</span></div>'+
   (S.recipes.length>1?sortChips('recipes',recSort):'')+
-  (rs.length?rs.map(function(x){var r=x.r,c=x.c;
-    return '<button class="rcard" data-act="openR" data-id="'+r.id+'"><span class="nm">'+esc(r.name||'وصفة بدون اسم')+'</span>'+
+  (rs.length?rs.map(function(x,n){var r=x.r,c=x.c;
+    return '<button class="rcard" data-act="openR" data-id="'+r.id+'"><span class="nm"><span class="ix">'+(n+1)+'</span>'+esc(r.name||'وصفة بدون اسم')+'</span>'+
     '<span class="mt">'+(r.lines.length+(r.pieceLines?r.pieceLines.length:0))+' مواد، الكلفة '+money(c.total)+' د.ع</span>'+
     '<span class="per">'+(c.per!=null?'<b>'+money(c.per)+'</b><small>د.ع للقطعة</small>':'<small>أدخل عدد القطع</small>')+'</span></button>';
   }).join(''):'<p class="empty">لا توجد وصفات بعد.</p>')+
@@ -602,9 +606,9 @@ function pdfRows(rows){
   return rows.map(function(x){var it=x.it;
     return '<tr><td>'+nf(+x.l.qty||0,3)+' '+(it?U[it.unit].s:'')+' '+(it?esc(it.name):'مادة محذوفة')+'</td><td class="c">'+(x.p!=null?money(x.c):'—')+'</td></tr>'}).join('');
 }
-function pdfBlock(r,isSub){
+function pdfBlock(r,isSub,n){
   var c=calc(S,r),u=U[r.unit||'g'].s;
-  var o='<div class="rb"><table class="sh"><tbody><tr class="hd"><td colspan="2">'+esc(r.name||(isSub?'تحضير':'وصفة'))+'</td></tr>'+pdfRows(c.rows);
+  var o='<div class="rb"><table class="sh"><tbody><tr class="hd"><td colspan="2">'+(n?n+' - ':'')+esc(r.name||(isSub?'تحضير':'وصفة'))+'</td></tr>'+pdfRows(c.rows);
   if(isSub){
     o+='<tr class="sm"><td>مجموع الكلفة</td><td class="c">'+money(c.total)+'</td></tr>'+
        '<tr class="sm"><td>الكمية الناتجة</td><td class="c">'+(r.yield?nf(r.yield,3)+' '+u:'—')+'</td></tr>'+
@@ -623,22 +627,22 @@ function pdfBlock(r,isSub){
 }
 function pdfRecipesDoc(rl,sl){
   var o='<div class="pw"><div class="ttl"><h1>الوصفات والتحضيرات</h1><span>'+today()+'</span></div>';
-  if(rl.length)o+='<h2>الوصفات</h2>'+rl.map(function(x){return pdfBlock(x.r,false)}).join('');
-  if(sl.length)o+='<h2>التحضيرات</h2>'+sl.map(function(x){return pdfBlock(x.r,true)}).join('');
+  if(rl.length)o+='<h2>الوصفات</h2>'+rl.map(function(x,n){return pdfBlock(x.r,false,n+1)}).join('');
+  if(sl.length)o+='<h2>التحضيرات</h2>'+sl.map(function(x,n){return pdfBlock(x.r,true,n+1)}).join('');
   return o+'</div>';
 }
 function pdfStockDoc(){
-  var items=S.items.filter(function(i){return !i.hidden});
+  var items=sortBy(S.items.filter(function(i){return !i.hidden}),stockSort,function(i){return i.price},function(i){return i.name});
   return '<div class="pw"><div class="ttl"><h1>المخزن</h1><span>'+items.length+' مادة، '+today()+'</span></div>'+
-  '<table class="sh"><tbody><tr class="hd"><td>المادة</td><td class="pc">الوحدة</td><td class="c">السعر لكل وحدة</td><td class="nt" style="color:#fff;font-size:14px">ملاحظة الشراء</td></tr>'+
-  items.map(function(i){return '<tr><td>'+esc(i.name)+(i.sub?' (تحضير)':'')+'</td><td class="pc">'+U[i.unit].n+'</td><td class="c">'+(i.price!=null?pr(i.price):'—')+'</td><td class="nt">'+esc(i.note||'')+'</td></tr>'}).join('')+
+  '<table class="sh"><tbody><tr class="hd"><td class="ix">#</td><td>المادة</td><td class="pc">الوحدة</td><td class="c">السعر لكل وحدة</td><td class="nt" style="color:#fff;font-size:14px">ملاحظة الشراء</td></tr>'+
+  items.map(function(i,n){return '<tr><td class="ix">'+(n+1)+'</td><td>'+esc(i.name)+(i.sub?' (تحضير)':'')+'</td><td class="pc">'+U[i.unit].n+'</td><td class="c">'+(i.price!=null?pr(i.price):'—')+'</td><td class="nt">'+esc(i.note||'')+'</td></tr>'}).join('')+
   '</tbody></table></div>';
 }
 async function makePdf(sections,name){
   if(pdfBusy)return;pdfBusy=true;toast('جاري تجهيز الملف...');
   var root=null;
   try{
-    await loadLib(H2C);await loadLib(JSP);
+    try{await loadLib(H2C);await loadLib(JSP)}catch(e){toast('تعذر تحميل أداة PDF. افتح التطبيق مرة بالإنترنت ثم أعد المحاولة');return}
     root=document.createElement('div');root.className='pdfroot';root.innerHTML=sections.join('');document.body.appendChild(root);
     try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
     var SC=2,PH=1123,M=40,CH=PH-2*M;
@@ -646,10 +650,9 @@ async function makePdf(sections,name){
     var forced=[].slice.call(root.querySelectorAll('.rb')).slice(1).map(function(el){return el.getBoundingClientRect().top-top0});
     var soft=[].slice.call(root.querySelectorAll('tr')).map(function(el){return el.getBoundingClientRect().bottom-top0});
     var H=root.scrollHeight;
-    var cv=await window.html2canvas(root,{scale:SC,backgroundColor:'#ffffff',logging:false,windowWidth:794,onclone:function(doc,el){el.style.position='static';el.style.left='0'}});
     var JS=window.jspdf.jsPDF,pdf=new JS({unit:'pt',format:'a4',orientation:'portrait'});
     var pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
-    var start=0,n=0;
+    var ranges=[],start=0;
     while(start<H-2){
       var end=Math.min(start+CH,H);
       if(end<H){
@@ -657,16 +660,26 @@ async function makePdf(sections,name){
         if(f.length)end=Math.max.apply(null,f);
         else{var s=soft.filter(function(t){return t>start+CH*0.35&&t<=end});if(s.length)end=Math.max.apply(null,s)}
       }
-      var sy=Math.round(start*SC),sh=Math.min(Math.round((end-start)*SC),cv.height-sy);
-      var pc=document.createElement('canvas');pc.width=cv.width;pc.height=PH*SC;
-      var g=pc.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
-      g.drawImage(cv,0,sy,cv.width,sh,0,M*SC,cv.width,sh);
+      ranges.push([start,end]);start=end;
+    }
+    for(var n=0;n<ranges.length;n++){
+      var st=ranges[n][0],en=ranges[n][1];
+      var box=document.createElement('div');
+      box.style.cssText='position:absolute;left:-10000px;top:0;width:794px;height:'+PH+'px;background:#fff;overflow:hidden';
+      var win=document.createElement('div');
+      win.style.cssText='position:absolute;left:0;top:'+M+'px;width:794px;height:'+Math.ceil(en-st)+'px;overflow:hidden';
+      var cl=root.cloneNode(true);
+      cl.style.cssText='position:absolute;left:0;top:'+(-st)+'px;width:794px';
+      win.appendChild(cl);box.appendChild(win);document.body.appendChild(box);
+      var pc;
+      try{pc=await window.html2canvas(box,{scale:SC,backgroundColor:'#ffffff',logging:false,windowWidth:794})}
+      finally{box.remove()}
       if(n>0)pdf.addPage();
-      pdf.addImage(pc.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
-      n++;start=end;
+      pdf.addImage(pc.toDataURL('image/jpeg',0.9),'JPEG',0,0,pw,ph);
+      pc.width=pc.height=0;
     }
     fileSheet(pdf.output('blob'),name);
-  }catch(e){toast('تعذر تجهيز الملف')}
+  }catch(e){toast('تعذر تجهيز الملف');try{console.error(e)}catch(x){}}
   finally{if(root)root.remove();pdfBusy=false}
 }
 /* ---------- files ---------- */
@@ -757,7 +770,7 @@ document.addEventListener('click',function(e){
     case 'backS':go('subs');break;
     case 'pdfEverything':
       if(!S.recipes.length&&!S.subs.length){toast('لا توجد وصفات ولا تحضيرات');break}
-      var RL=sortBy(S.recipes.map(function(x){return {r:x,c:calc(S,x)}}),recSort,function(x){return x.c.per}),SL=S.subs.map(function(x){return {r:x,c:calc(S,x)}});
+      var RL=sortBy(S.recipes.map(function(x){return {r:x,c:calc(S,x)}}),recSort,function(x){return x.c.per},function(x){return x.r.name}),SL=S.subs.map(function(x){return {r:x,c:calc(S,x)}});
       makePdf([pdfRecipesDoc(RL,SL)],'الوصفات والتحضيرات.pdf');break;
     case 'pdfStock':makePdf([pdfStockDoc()],'المخزن.pdf');break;
     case 'lift':setLift(b.dataset.v==='1');render();break;
