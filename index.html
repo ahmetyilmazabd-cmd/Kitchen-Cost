@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="كلفة المخبز">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<title>كلفة المخبز</title>
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+:root{
+  /* Layout: one ledger-style column. Bottom tab bar for stock / recipes / data; a pinned cost slip ("الوصل") under every recipe. */
+  --bg:#eef1f5; --surface:#ffffff; --ink:#16202a; --muted:#5a6876; --line:#d8dfe7;
+  --accent:#1d4ed8; --on-accent:#ffffff; --soft:#e3eafa;
+  --hl:#ffe27a; --on-hl:#2a2200; --warn:#a85a00; --danger:#b3261e;
+  --lift:0px;
+  --f-display:'Readex Pro','IBM Plex Sans Arabic',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f151b; --surface:#172029; --ink:#e7edf2; --muted:#92a2b0; --line:#27333f;
+  --accent:#7ea2ff; --on-accent:#0b1220; --soft:#1c2a40;
+  --hl:#f0cd55; --on-hl:#241c00; --warn:#f0a54a; --danger:#ff8a80; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --surface:#172029; --ink:#e7edf2; --muted:#92a2b0; --line:#27333f;
+  --accent:#7ea2ff; --on-accent:#0b1220; --soft:#1c2a40;
+  --hl:#f0cd55; --on-hl:#241c00; --warn:#f0a54a; --danger:#ff8a80; color-scheme:dark;}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.lock{overflow:hidden}
+
+.app{max-width:620px;margin:0 auto;padding-block:20px calc(160px + var(--lift));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.top h1{font-family:var(--f-display);font-weight:700;font-size:26px;margin:0;letter-spacing:0}
+.top span{color:var(--muted);font-size:13px}
+.warnbar{background:var(--hl);color:var(--on-hl);padding:10px 12px;border-radius:8px;font-size:14px;margin-bottom:12px}
+
+.search input{width:100%;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.chips{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:14px;min-height:36px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+.ledger{list-style:none;margin:6px 0 0;padding:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;width:100%;padding:12px 2px;
+  background:none;border:0;border-bottom:1px solid var(--line);text-align:start}
+.item .nm{font-weight:500;overflow-wrap:anywhere}
+.item .nt{grid-column:1;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.item .pr{grid-column:2;grid-row:1/3;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .pv{display:block;font-family:var(--f-display);font-weight:600;font-size:18px;color:var(--accent)}
+.item .pu{display:block;color:var(--muted);font-size:12px}
+.item .np{color:var(--warn);font-size:13px;font-weight:500}
+.empty{color:var(--muted);padding:18px 2px;margin:0}
+
+.fab{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(70px + var(--lift) + env(safe-area-inset-bottom,0px));
+  background:var(--accent);color:var(--on-accent);border:0;border-radius:999px;padding:0 20px;min-height:48px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+.tabbar{position:fixed;inset:auto 0 var(--lift) 0;background:var(--surface);border-top:1px solid var(--line);
+  padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabbar-in{display:grid;grid-template-columns:repeat(4,1fr);max-width:620px;margin:0 auto}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:0;background:none;color:var(--muted);font-size:12px;min-height:50px}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--accent);font-weight:600}
+
+.sec{font-family:var(--f-display);font-size:16px;font-weight:600;margin:22px 0 4px}
+.fld{display:block;margin:0 0 14px}
+.fld>span{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.fld textarea{min-height:110px;direction:ltr;font-size:13px}
+.fld input.big{font-family:var(--f-display);font-weight:600;font-size:19px}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);padding:6px 0;margin-bottom:6px;font-weight:500}
+.back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.btn{min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.block{width:100%}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.btns .btn{flex:1 1 140px}
+
+.rcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;width:100%;text-align:start;background:var(--surface);
+  border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.rcard .nm{font-family:var(--f-display);font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.rcard .mt{color:var(--muted);font-size:13px;grid-column:1}
+.rcard .per{grid-column:2;grid-row:1/3;text-align:end;font-variant-numeric:tabular-nums}
+.rcard .per b{display:inline-block;background:var(--hl);color:var(--on-hl);font-family:var(--f-display);font-size:18px;padding:0 8px;border-radius:6px}
+.rcard .per small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+
+.ln{border-bottom:1px solid var(--line);padding:12px 0}
+.ln-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ln-n{font-weight:500;overflow-wrap:anywhere}
+.x{border:0;background:none;color:var(--muted);font-size:24px;line-height:1;min-width:40px;min-height:36px}
+.ln-b{display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.qty{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px;min-height:44px}
+.qty input{width:84px;border:0;background:none;font-size:18px;font-weight:600;text-align:end;padding:0;min-width:0}
+.qty input:focus-visible{outline:none}
+.qty:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.qty span{color:var(--muted);font-size:14px}
+.ln-f{color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+.ln-f em{color:var(--warn);font-style:normal;font-weight:500}
+.ln-c{margin-inline-start:auto;font-family:var(--f-display);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
+.add{width:100%;margin-top:12px;min-height:48px;border:1.5px dashed var(--accent);background:var(--soft);color:var(--accent);border-radius:10px;font-weight:600}
+
+.receipt{position:fixed;inset:auto 0 var(--lift) 0;background:var(--surface);border-top:2px dashed var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.receipt-in{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:620px;margin:0 auto;align-items:stretch}
+.receipt .cell{display:flex;flex-direction:column;justify-content:center;padding:6px 12px;border-radius:10px;min-width:0}
+.receipt .cell span{font-size:13px;color:var(--muted)}
+.receipt .cell b{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.receipt .cell b small{font-size:12px;font-weight:400;margin-inline-start:4px}
+.receipt .pc{background:var(--hl);color:var(--on-hl)}
+.receipt .pc span{color:var(--on-hl);opacity:.8}
+.receipt .wn{grid-column:1/-1;color:var(--warn);font-size:13px;margin:-2px 2px 0}
+
+.layer{position:fixed;inset:0;background:rgba(10,16,24,.5);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:620px;max-height:90%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}}
+.sheet h3{font-family:var(--f-display);font-size:19px;margin:0 0 14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:600}
+details.calc{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+details.calc summary{cursor:pointer;color:var(--accent);font-weight:500}
+.calc-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.calc-g .fld{margin:0}
+.chk{display:flex;gap:10px;align-items:center;margin:0 0 14px;min-height:40px}
+.chk input{width:22px;height:22px;accent-color:var(--accent)}
+.pick{max-height:52vh;overflow:auto;margin-top:8px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + var(--lift) + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:999px;font-size:14px;z-index:50;max-width:90%;text-align:center}
+.tag{display:inline-block;background:var(--soft);color:var(--accent);font-size:12px;padding:0 8px;border-radius:6px;margin-inline-start:8px;font-weight:500;vertical-align:1px}
+.sortrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
+.sortrow>span{color:var(--muted);font-size:14px}
+button.warnbar{display:block;width:100%;border:0;text-align:start;font:inherit;cursor:pointer}
+@media print{.pdfroot{display:none}}
+.pdfroot{position:absolute;left:-10000px;top:0;width:794px;background:#fff;color:#111;font-family:var(--f-body);direction:rtl;line-height:1.45}
+.pdfroot .pw{padding:0 40px}
+.pdfroot .ttl{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:12px}
+.pdfroot h1{font-family:var(--f-display);font-size:24px;font-weight:700;margin:0}
+.pdfroot .ttl span{color:#555;font-size:13px}
+.pdfroot h2{font-family:var(--f-display);font-size:16px;font-weight:600;margin:14px 0 8px}
+.pdfroot .rb{margin:0 0 14px}
+.pdfroot table.sh{width:100%;border-collapse:collapse;font-size:14.5px}
+.pdfroot table.sh td{padding:5px 9px;border:1px solid #c9d1da;vertical-align:top}
+.pdfroot table.sh td.c{width:130px;text-align:left;direction:ltr;white-space:nowrap;background:#dbe5fb;font-variant-numeric:tabular-nums}
+.pdfroot tr.hd td{background:#5b84dd;color:#fff;font-weight:600;font-size:16px;border-color:#5b84dd}
+.pdfroot tr.hd td.c{background:#5b84dd;font-size:14px}
+.pdfroot tr.sm td{font-weight:600}
+.pdfroot tr.sm td.c{background:#9db6ee}
+.pdfroot tr.ex td.c{background:#fff27a}
+.pdfroot tr.fn td{font-weight:700;font-size:16px}
+.pdfroot tr.fn td.c{background:#ffdf3d}
+.pdfroot td.wn{color:#a85a00;font-size:13px}
+.pdfroot td.nt{color:#555;font-size:12.5px;width:210px}
+.pdfroot td.pc{width:70px;text-align:center}
+.note{color:var(--muted);font-size:14px;margin:0 0 12px}
+</style>
+</head><body>
+
+
+
+<div class="app" id="app" dir="rtl" lang="ar">
+  <div id="warn" class="warnbar" hidden>المتصفح لا يسمح بالحفظ هنا. انسخ نسخة احتياطية من تبويب البيانات بعد كل تعديل.</div>
+  <button class="warnbar" id="bk" data-act="tab" data-v="data" hidden></button>
+  <main id="main"></main>
+</div>
+
+<button class="fab" id="fab" data-act="newItem" hidden>+ مادة جديدة</button>
+
+<nav class="tabbar" id="tabbar" aria-label="التنقل" dir="rtl">
+  <div class="tabbar-in">
+    <button class="tab" data-act="tab" data-v="stock"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>المخزن</button>
+    <button class="tab" data-act="tab" data-v="recipes"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h6"/></svg>الوصفات</button>
+    <button class="tab" data-act="tab" data-v="subs"><svg viewBox="0 0 24 24"><path d="M5 11h14v6a4 4 0 01-4 4H9a4 4 0 01-4-4z"/><path d="M3 11h18M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>التحضيرات</button>
+    <button class="tab" data-act="tab" data-v="data"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>البيانات</button>
+  </div>
+</nav>
+
+<div class="receipt" id="receipt" dir="rtl" hidden>
+  <div class="receipt-in">
+    <div class="cell"><span>مجموع الكلفة</span><b id="rcTotal">0<small>د.ع</small></b></div>
+    <div class="cell pc"><span id="rcPerL">سعر القطعة</span><b id="rcPer">—</b></div>
+    <div class="wn" id="rcWarn" hidden></div>
+  </div>
+</div>
+
+<div class="layer" id="layer" hidden dir="rtl" lang="ar"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='kitchenCost.v1';
+var U={g:{n:'غرام',s:'غم',big:'كغم'},mL:{n:'مل',s:'مل',big:'لتر'},pc:{n:'قطعة',s:'قطعة'}};
+
+/* [name, unit, price per unit (IQD), purchase note, hidden] */
+var SEED=[
+['طحين كرواسون 5 كغم','g',3.8,'19,000 / 5 كغم'],
+['زبدة حيواني هولندي','g',15,'370,000 / 25 كغم'],
+['طحين بيشلر 900 غرام*10 كيس','g',1.4,'12,600 / 9000 غم'],
+['طحين بقلاوة اوزيل درجة اولى','g',1.5,'35,000 / 25 كغم'],
+['شكر 25 كيلو الاتحاد كونية','g',1.16,'29,000 / 25 كغم'],
+['ملح كيس القمة الذهبية 5 كيلو','g',0.4,'1,000 / 3000 غم'],
+['خميرة instant self 125g','g',10,'14,750 / 12 علبة × 125 غم'],
+['صودة (اكياس)','g',2.5,'2,500 / كغم'],
+['نشا (كيس)','g',2,'2,000 / كغم'],
+['كاكاو باودر natural تركي 1 كغم','g',15,'15,000 / كغم'],
+['كاكاو باودر 9s تركي 1 كغم','g',20,'20,000 / كغم'],
+['نستلة ليرة كوكلين ابيض 5 كغم','g',16,'77,000 / 10 كغم'],
+['نستلة ليرة كراميل 10 كغم 32% اوفليت تركي','g',17,'84,750 / 5 كغم'],
+['نستلة ليرة ابيض 10 كغم 32% اوفليت تركي','g',17,'165,000 / 10 كغم'],
+['نستلة بلجيكي فليج ابيض 10 كغم','g',20,'193,000 / 10 كغم'],
+['نستلة بلجيكي فليج قهوائي 10 كغم','g',20,'193,000 / 10 كغم'],
+['فليج اسود 10 كغم','g',20,'193,000 / 10 كغم'],
+['نستلة ليرة قهوة اوفليت 10 كغم 50% اوفليت تركي','g',18,'174,000 / 10 كغم'],
+['نستلة اصابع كراميل اوفليت تركي 2.5 كغم','g',null,''],
+['باودر كيك اوفلت تركي 2 كغم','g',5,'10,000 / 2 كغم'],
+['حشوة الفستق الحلبي 22% 5 كغم ليوفين 7902','g',16,'80,000 / 5 كغم'],
+['بيض بيرسن عدد','pc',190,'67,000 / 12 طبقة'],
+['كريم شانتي سائل 1 لتر فيتالا','mL',4.75,'52,000 / 12 لتر'],
+['دارسين','g',10,'10,000 / كغم'],
+['زبدة لور باك 400 غرام عدد','g',null,''],
+['زبدة لور باك غير مملح 200 غم*40','g',22,'174,000 / 40 قطعة'],
+['جبن شرائح شيدر 400 غم*12','pc',280,'65,500 / 4800 غم، السعر للشريحة'],
+['جبن قشقوان مدور 200 غم*24','g',10,'48,000 / 4800 غم'],
+['ذرة حلوة طازج 340 غم*24','g',3.1,'25,000 / 8160 غم'],
+['زيتون مقطع شرائح مارينا ارشيا 2 كغم','g',5.7,'11,000 / 2 كغم'],
+['صوص بيتزا بيدر 3 كيلو','g',3,'54,000 / 6 × 3000 غم'],
+['دبس كربلاء عسل التمر 1 كيلو','g',2.6,'15,500 / 6 قطع (6 كغم)'],
+['زيت التونسا 1 لتر','mL',3.1,'61,000 / 20 لتر'],
+['حليب نيدو كيس كبير 2.25 كغم*6','g',11,'24,000 / 2.25 كغم'],
+['قاعدة كيك (كارتون) مستطيل صغير','pc',null,''],
+['بسكت لوتس 250 غرام','g',13,'52,000 / 16 × 250 غم'],
+['ورق زبدة فالكون (عدد)','pc',null,''],
+['كندر اصابع باكيت 20 عدد*50 غرام','g',5.5,'179,500 / 8 كرتون، الاصبع 281، الباكيت 1,122'],
+['فستق حلبي بدون قشر ايراني','g',48,'48,000 / كغم'],
+['فستق عبيد كيلو','g',16,'16,000 / كغم'],
+['لوز (كيس)','g',16,'16,000 / كغم'],
+['ليدي فنجر gullon (عدد)','pc',null,''],
+['جبن كريمة فيلاديفيا عادي 180 غم*40','g',26,'185,000 / 7200 غم'],
+['جبن كيري بلم سنو 200 غم*18','g',20,'72,000 / 3600 غم'],
+['جبن fresco spalmabile cheese cake','g',null,''],
+['ملمع معجنات','g',null,'',1],
+['كريمة خفق elle&vire 1L فرنسي','mL',11,'125,000 / 12 لتر'],
+['بسكت اوريو 105 غرام','g',9,'22,000 / 24 × 105 غم'],
+['جبن كالا ويلا بيضوي 200غم*24','g',6.7,'32,000 / 4800 غم'],
+['صبغ باودر اصفر 25 غرام زيتي','g',160,'4,000 / 25 غم'],
+['صبغ باودر اخضر 25 غرام زيتي','g',180,'4,500 / 25 غم'],
+['صبغ باودر احمر 25 غرام زيتي','g',180,'4,500 / 25 غم'],
+['لون اسود','g',null,'',1],
+['لون برتقالي','g',null,'',1],
+['اعواد خشب طويل شيش','pc',null,''],
+['بسكت بيتي بور eti 800g','g',5,'23,000 / كرتون 6 قطع'],
+['مايونيز تيفاتي 500 مل','mL',null,'',1],
+['مايوكتشاب هيللو 500 مل','g',8.25,'49,500 / 12 × 500 مل'],
+['Sleeve cover','pc',null,''],
+['Head cover','pc',null,''],
+['كسيح زيت نباتي سبراي 141 غرام','pc',3000,'3,000 / قطعة'],
+['نايلون شفاف 45cm','pc',null,''],
+['Idea gelato 3kg lampone','g',null,'',1],
+['غاز مشعلة','pc',null,''],
+['شروب فراولة dohler 1L','mL',null,'',1],
+['قاعدة كيك دائري 28 سم كبير','pc',null,''],
+['حشوة كندر','g',10,'50,000 / 5 كغم'],
+['صبغ زيتي','g',null,''],
+['جيلاتين بقري تعبئة 1 كغم','g',18,'18,000 / كغم'],
+['فواكه مجمدة (بلوبيري، توت اسود، مانجو)','g',15.5,'55,000 / 3600 غم'],
+['Pregel base panna 1.5 kg','g',null,'',1],
+['كريم معجنات ايركس 10 كغم','g',8,'80,000 / 10 كغم'],
+['Edde raspberry filling 6kg','g',13,'310,000 / 24 كغم'],
+['ورق مشحم ربطة 20*40','pc',null,''],
+['بندق','g',32,'32,000 / كغم'],
+['Toffee Caramel sauce ovalette 7kg','g',5.8,'40,000 / 7 كغم'],
+['كريمة خفق mascarpone 1L','mL',8,'90,000 / 12000 مل'],
+['جبن ماسكاربوني mascarpone 250g','g',13,'39,000 / 12 × 250 غم'],
+['ورق جيلاتين','pc',null,'',1],
+['طعم فانيلا كيري sbif20940','g',35,'35,000 / كغم'],
+['محسن كرواسون فقط','g',2.4,'60,000 / 25 كغم'],
+['Katsan ovalette cacao powder 1kg','g',null,'',1],
+['شوكولا كوينز حليب ليوفن عدد','pc',null,'',1],
+['lauven 1kg شوكولا ابيض تركي','g',null,''],
+['حشوة توت العليق','g',13,'310,000 / 24000 غم'],
+['صمون ابيض','pc',157,'1,250 / 8 قطع'],
+['صمون اسمر','pc',250,'2,000 / 8 قطع'],
+['خس','g',1,'1,000 / كغم'],
+['شرائح لانشون دجاج','pc',195,'28,000 / كرتون'],
+['شرائح ديك رومي','pc',195,'28,000 / كرتون'],
+['ثوم باودر','g',7,'7,000 / كغم'],
+['فلفل اسود','g',16,'16,000 / كغم'],
+['اوريكانو','g',30,'30,000 / كغم'],
+['سمسم','g',5,'5,000 / كغم'],
+['فراولة','g',15,'3,500 / 250 غم'],
+['بلوبيري طازج','g',36,'4,500 / 125 غم'],
+['سيروب ليمون','mL',25,'25,000 / لتر'],
+['حشوة كيك فراولة حراري 24كغم اوفليت تركي','g',4,'21,000 / 6 كغم'],
+['كريم باستيري ايركس للمعجنات 12 كغم','g',7,'80,000 / 12 كغم'],
+['جوز الهند مبروش','g',8,'8,000 / كغم'],
+['رقائق فيوتين','g',33,'33,000 / كغم'],
+['كراميل توفي 7 كغم اوفليت تركي','g',4.6,'32,000 / 7 كغم'],
+['زبدة الكاكاو','g',60,'60,000 / كغم'],
+['هيل مطحون','g',78,'78,000 / كغم'],
+['لوتس مطحون','g',7.5,'7,500 / كغم'],
+['مارشميلو 150غ','g',13.5,'2,000 / 150 غم'],
+['بسكت شمائل','g',1,'250 / 250 غم'],
+['حلقوم','g',8,'4,000 / 500 غم'],
+['عجين سكر','g',7,'7,000 / كغم'],
+['لوز مقطع','g',18,'18,000 / كغم'],
+['بيبروني','g',23,'9,250 / 400 غم']
+];
+var EXAMPLE_PC=[['لوز مقطع',5]];
+var EXAMPLE=[['طحين بيشلر 900 غرام*10 كيس',300],['زبدة حيواني هولندي',200],['شكر 25 كيلو الاتحاد كونية',150],['بيض بيرسن عدد',2],['نستلة بلجيكي فليج قهوائي 10 كغم',200],['باودر كيك اوفلت تركي 2 كغم',5]];
+
+function uid(){return Math.random().toString(36).slice(2,9)}
+function seedState(){
+  var items=SEED.map(function(r){return {id:uid(),name:r[0],unit:r[1],price:r[2],note:r[3]||'',hidden:!!r[4]}});
+  function by(n){return items.filter(function(i){return i.name===n})[0]}
+  var lines=EXAMPLE.filter(function(e){return by(e[0])}).map(function(e){return {item:by(e[0]).id,qty:e[1]}});
+  var pl=EXAMPLE_PC.filter(function(e){return by(e[0])}).map(function(e){return {item:by(e[0]).id,qty:e[1]}});
+  var sl=[['نستلة بلجيكي فليج قهوائي 10 كغم',400],['كريم شانتي سائل 1 لتر فيتالا',600]].filter(function(e){return by(e[0])}).map(function(e){return {item:by(e[0]).id,qty:e[1]}});
+  return {v:1,items:items,recipes:[{id:uid(),name:'كوكيز (مثال للتجربة)',yield:12,lines:lines,pieceLines:pl}],
+    subs:[{id:uid(),name:'كريم الشوكولاتة (مثال للتجربة)',unit:'g',yield:1000,lines:sl}]};
+}
+function calc(S,r){
+  function side(arr){
+    var t=0,miss=0;
+    var rows=(arr||[]).map(function(l){
+      var it=S.items.filter(function(i){return i.id===l.item})[0];
+      var p=(it&&it.price!=null)?it.price:null;
+      var c=p!=null?(+l.qty||0)*p:0;
+      if(!it||p==null)miss++;
+      t+=c;
+      return {l:l,it:it,p:p,c:c};
+    });
+    return {rows:rows,total:t,missing:miss};
+  }
+  var b=side(r.lines),a=side(r.pieceLines);
+  var y=+r.yield,hasY=y>0;
+  return {rows:b.rows,addRows:a.rows,batch:b.total,addPer:a.total,
+    total:b.total+(hasY?a.total*y:0),missing:b.missing+a.missing,
+    base:hasY?b.total/y:null,per:hasY?b.total/y+a.total:null};
+}
+/*__UI__*/
+
+var S,view='stock',cur=null,chip='all',stockQ='',okStore=true,sheetUnit='g',editing=null,pickKind='L',recSort='new',stockSort='new';
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function nf(n,d){return Number(n).toLocaleString('en-US',{maximumFractionDigits:d})}
+function money(n){if(n==null||!isFinite(n))return '—';return nf(n,Math.abs(n)<100?1:0)}
+function pr(n){return nf(n,3)}
+function num(s){if(s==null)return NaN;s=String(s).trim().replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/٬/g,'').replace(/[٫,]/g,'.');if(s==='')return NaN;return Number(s)}
+function norm(s){return String(s||'').toLowerCase().replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')}
+
+function load(){
+  try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.items&&d.recipes){S=d;S.subs=S.subs||[];syncSubs();return}}}catch(e){okStore=false}
+  S=seedState();save();
+}
+function save(){syncSubs();try{localStorage.setItem(KEY,JSON.stringify(S));okStore=true}catch(e){okStore=false}$('#warn').hidden=okStore}
+function curS(){return (S.subs||[]).filter(function(s){return s.id===cur})[0]}
+function curObj(){return view==='sub'?curS():curR()}
+function itemOfSub(id){return S.items.filter(function(i){return i.sub===id})[0]}
+function syncSubs(){
+  var subs=S.subs||(S.subs=[]);
+  subs.forEach(function(s){
+    if(!itemOfSub(s.id))S.items.unshift({id:uid(),name:s.name,unit:s.unit,price:null,note:'',hidden:false,sub:s.id});
+  });
+  for(var pass=0;pass<=subs.length;pass++){
+    subs.forEach(function(s){
+      var it=itemOfSub(s.id),c=calc(S,s);
+      it.name=s.name||'تحضير بدون اسم';it.unit=s.unit;it.note='تحضير فرعي';it.hidden=false;
+      it.price=(c.per!=null&&c.missing===0)?c.per:null;
+    });
+  }
+}
+function dependsOn(sid,target,seen){
+  if(seen[sid])return false;seen[sid]=1;
+  var s=S.subs.filter(function(x){return x.id===sid})[0];if(!s)return false;
+  return s.lines.some(function(l){var it=S.items.filter(function(i){return i.id===l.item})[0];return it&&it.sub&&(it.sub===target||dependsOn(it.sub,target,seen))});
+}
+function blocked(i){return view==='sub'&&i.sub&&(i.sub===cur||dependsOn(i.sub,cur,{}))}
+var SORTS=[['new','الأحدث'],['desc','الأغلى أولاً'],['asc','الأرخص أولاً']];
+function sortBy(list,mode,key){
+  if(mode==='new')return list;
+  return list.slice().sort(function(x,y){var a=key(x),b=key(y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return mode==='desc'?b-a:a-b});
+}
+function sortChips(w,cur){
+  return '<div class="sortrow"><span>ترتيب:</span>'+SORTS.map(function(s){
+    var t=(w==='stock'&&s[0]==='new')?'الأصلي':s[1];
+    return '<button class="chip" data-act="sort" data-w="'+w+'" data-k="'+s[0]+'" aria-pressed="'+(cur===s[0])+'">'+t+'</button>';
+  }).join('')+'</div>';
+}
+function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2400)}
+function sheet(h){$('#sheet').innerHTML=h;$('#layer').hidden=false;document.body.classList.add('lock')}
+function closeSheet(){$('#layer').hidden=true;$('#sheet').innerHTML='';document.body.classList.remove('lock')}
+function confirmBtn(btn,fn){
+  if(btn.dataset.armed){fn();return}
+  btn.dataset.armed='1';btn.dataset.old=btn.textContent;btn.textContent='اضغط مرة ثانية للتأكيد';
+  setTimeout(function(){if(btn.isConnected){delete btn.dataset.armed;btn.textContent=btn.dataset.old}},3500);
+}
+function go(v,id){view=v;if(id)cur=id;render();window.scrollTo(0,0)}
+
+var CH='<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+
+function render(){
+  var m=$('#main');
+  if(view==='stock')renderStock(m);else if(view==='recipes')renderRecipes(m);else if(view==='recipe')renderRecipe(m);else if(view==='subs')renderSubs(m);else if(view==='sub')renderSub(m);else renderData(m);
+  var det=view==='recipe'||view==='sub';
+  $('#tabbar').hidden=det;
+  $('#receipt').hidden=!det;
+  $('#fab').hidden=view!=='stock';
+  var cv=view==='recipe'?'recipes':view==='sub'?'subs':view;
+  document.querySelectorAll('.tab').forEach(function(t){if(t.dataset.v===cv)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
+  $('#warn').hidden=okStore;
+  var bk=getBk(),old=!bk||(Date.now()-bk>7*864e5),el=$('#bk');
+  el.hidden=!(old&&view!=='data'&&(S.recipes.length||S.subs.length));
+  el.textContent=bk?'مرّت '+Math.floor((Date.now()-bk)/864e5)+' أيام على آخر نسخة احتياطية. اضغط لأخذ نسخة.':'لم تأخذ نسخة احتياطية بعد. اضغط لأخذ نسخة.';
+}
+
+/* ---------- stock ---------- */
+function counts(){var vis=0,np=0,hid=0;S.items.forEach(function(i){if(i.hidden)hid++;else{vis++;if(i.price==null)np++}});return {vis:vis,np:np,hid:hid}}
+function renderStock(m){
+  var c=counts();
+  m.innerHTML='<div class="top"><h1>المخزن</h1><span>'+c.vis+' مادة</span></div>'+
+  '<div class="search"><input id="q" type="search" placeholder="ابحث عن مادة" value="'+esc(stockQ)+'" aria-label="بحث"></div>'+
+  '<div class="chips">'+
+  chipH('all','الكل',c.vis)+chipH('noprice','بدون سعر',c.np)+chipH('hidden','المخفية',c.hid)+'</div>'+sortChips('stock',stockSort)+
+  '<ul class="ledger" id="stockList"></ul>';
+  stockList();
+}
+function chipH(k,t,n){return '<button class="chip" data-act="chip" data-k="'+k+'" aria-pressed="'+(chip===k)+'">'+t+' ('+n+')</button>'}
+function stockList(){
+  var q=norm(stockQ);
+  var list=S.items.filter(function(i){
+    if(chip==='hidden'){if(!i.hidden)return false}
+    else{if(i.hidden)return false;if(chip==='noprice'&&i.price!=null)return false}
+    return !q||norm(i.name+' '+i.note).indexOf(q)>-1;
+  });
+  list=sortBy(list,stockSort,function(i){return i.price});
+  $('#stockList').innerHTML=list.length?list.map(function(i){
+    return '<li><button class="item" data-act="editItem" data-id="'+i.id+'"><span class="nm">'+esc(i.name)+(i.sub?'<span class="tag">تحضير</span>':'')+'</span>'+
+    (i.note?'<span class="nt">'+esc(i.note)+'</span>':'<span class="nt"></span>')+
+    '<span class="pr">'+(i.price!=null?'<span class="pv">'+pr(i.price)+'</span><span class="pu">د.ع / '+U[i.unit].s+'</span>':'<span class="np">بدون سعر</span>')+'</span></button></li>';
+  }).join(''):'<li><p class="empty">'+(q?'لا توجد مادة بهذا الاسم. اضغط "مادة جديدة" لإضافتها.':'لا توجد مواد هنا.')+'</p></li>';
+}
+function itemSheet(id){
+  var it=id?S.items.filter(function(i){return i.id===id})[0]:null;
+  if(it&&it.sub){
+    sheet('<h3>'+esc(it.name)+'</h3><p class="note">هذه المادة تُحسب تلقائياً من التحضير. سعرها الحالي: '+(it.price!=null?pr(it.price)+' د.ع لكل '+U[it.unit].s:'غير محسوب بعد، أكمل أسعار مواد التحضير')+'.</p>'+
+    '<div class="btns"><button class="btn primary" data-act="openS" data-id="'+it.sub+'">فتح التحضير</button><button class="btn" data-act="closeSheet">إغلاق</button></div>');
+    return;
+  }
+  editing=it?it.id:null;sheetUnit=it?it.unit:'g';
+  sheet('<h3>'+(it?'تعديل المادة':'مادة جديدة')+'</h3>'+
+  '<label class="fld"><span>اسم المادة</span><input id="iName" value="'+esc(it?it.name:'')+'" placeholder="مثال: زبدة حيواني"></label>'+
+  '<div class="fld"><span>وحدة الحساب</span><div class="seg" id="iUnit"></div></div>'+
+  '<label class="fld"><span id="iPL"></span><input id="iPrice" dir="ltr" inputmode="decimal" value="'+(it&&it.price!=null?it.price:'')+'" placeholder="مثال: 3.8"></label>'+
+  '<details class="calc"><summary>احسب السعر من سعر الشراء</summary><div class="calc-g">'+
+  '<label class="fld"><span>سعر الشراء</span><input id="cP" dir="ltr" inputmode="decimal" placeholder="19000"></label>'+
+  '<label class="fld"><span>الكمية المشتراة</span><div style="display:flex;gap:6px"><input id="cQ" dir="ltr" inputmode="decimal" placeholder="5" style="min-width:0"><select id="cM" style="width:90px"></select></div></label>'+
+  '</div><button type="button" class="btn block" data-act="calcPrice">احسب سعر الوحدة</button></details>'+
+  '<label class="fld"><span>ملاحظة الشراء (اختياري)</span><input id="iNote" value="'+esc(it?it.note:'')+'" placeholder="مثال: 19,000 / 5 كغم"></label>'+
+  '<label class="chk"><input type="checkbox" id="iHide"'+(it&&it.hidden?' checked':'')+'><span>إخفاء المادة من قائمة الوصفات</span></label>'+
+  '<div class="btns"><button class="btn primary" data-act="saveItem">حفظ</button><button class="btn" data-act="closeSheet">إلغاء</button></div>'+
+  (it?'<div class="btns"><button class="btn danger" data-act="delItem">حذف المادة</button></div>':''));
+  unitUI();
+  if(!it)setTimeout(function(){var f=$('#iName');if(f)f.focus()},60);
+}
+function unitUI(){
+  $('#iUnit').innerHTML=['g','mL','pc'].map(function(k){return '<button type="button" data-act="unit" data-u="'+k+'" aria-pressed="'+(sheetUnit===k)+'">'+U[k].n+'</button>'}).join('');
+  $('#iPL').textContent='سعر '+(sheetUnit==='pc'?'القطعة':sheetUnit==='g'?'الغرام':'المل')+' الواحد (دينار)';
+  var u=U[sheetUnit];$('#cM').innerHTML='<option value="1">'+u.s+'</option>'+(u.big?'<option value="1000">'+u.big+'</option>':'');
+}
+function saveItem(){
+  var name=$('#iName').value.trim();if(!name){toast('اكتب اسم المادة');$('#iName').focus();return}
+  var pv=$('#iPrice').value.trim();var p=pv===''?null:num(pv);
+  if(p!==null&&(isNaN(p)||p<0)){toast('السعر غير صحيح');return}
+  var o={name:name,unit:sheetUnit,price:p,note:$('#iNote').value.trim(),hidden:$('#iHide').checked};
+  if(editing){var it=S.items.filter(function(i){return i.id===editing})[0];Object.assign(it,o)}
+  else{o.id=uid();S.items.unshift(o)}
+  save();closeSheet();render();toast('تم الحفظ');
+}
+function calcPrice(){
+  var p=num($('#cP').value),q=num($('#cQ').value)*Number($('#cM').value);
+  if(!(p>=0)||!(q>0)){toast('أدخل سعر الشراء والكمية');return}
+  $('#iPrice').value=String(Math.round(p/q*1000)/1000);
+}
+function usedItem(id){
+  var f=function(l){return l.item===id};
+  return S.recipes.some(function(r){return r.lines.some(f)||(r.pieceLines||[]).some(f)})||S.subs.some(function(s){return s.lines.some(f)});
+}
+function delItem(){
+  var used=usedItem(editing);
+  if(used){toast('المادة مستخدمة في وصفة. أخفها بدلاً من حذفها');return}
+  S.items=S.items.filter(function(i){return i.id!==editing});save();closeSheet();render();toast('تم حذف المادة');
+}
+
+/* ---------- recipes ---------- */
+function renderRecipes(m){
+  var rs=S.recipes.map(function(r){return {r:r,c:calc(S,r)}});
+  rs=sortBy(rs,recSort,function(x){return x.c.per});
+  m.innerHTML='<div class="top"><h1>الوصفات</h1><span>'+S.recipes.length+' وصفة</span></div>'+
+  (S.recipes.length>1?sortChips('recipes',recSort):'')+
+  (rs.length?rs.map(function(x){var r=x.r,c=x.c;
+    return '<button class="rcard" data-act="openR" data-id="'+r.id+'"><span class="nm">'+esc(r.name||'وصفة بدون اسم')+'</span>'+
+    '<span class="mt">'+(r.lines.length+(r.pieceLines?r.pieceLines.length:0))+' مواد، الكلفة '+money(c.total)+' د.ع</span>'+
+    '<span class="per">'+(c.per!=null?'<b>'+money(c.per)+'</b><small>د.ع للقطعة</small>':'<small>أدخل عدد القطع</small>')+'</span></button>';
+  }).join(''):'<p class="empty">لا توجد وصفات بعد.</p>')+
+  '<button class="add" data-act="newR">+ وصفة جديدة</button>';
+}
+function curR(){return S.recipes.filter(function(r){return r.id===cur})[0]}
+function arrOf(r,key){var k=key.charAt(0)==='P'?'pieceLines':'lines';if(!r[k])r[k]=[];return r[k]}
+function lineH(row,key){
+  var it=row.it,l=row.l;
+  return '<div class="ln"><div class="ln-h"><span class="ln-n">'+(it?esc(it.name):'مادة محذوفة')+'</span><button class="x" data-act="rmLine" data-key="'+key+'" aria-label="حذف المادة من الوصفة">×</button></div>'+
+  '<div class="ln-b"><label class="qty"><input data-qty="'+key+'" dir="ltr" inputmode="decimal" value="'+(l.qty!=null&&l.qty!==0?l.qty:'')+'" placeholder="0" aria-label="الكمية"><span>'+(it?U[it.unit].s:'')+'</span></label>'+
+  '<span class="ln-f">'+(row.p!=null?'× '+pr(row.p):'<em>بدون سعر</em>')+'</span>'+
+  '<b class="ln-c" data-cost="'+key+'">'+(row.p!=null?money(row.c):'—')+'</b></div></div>';
+}
+function renderRecipe(m){
+  var r=curR();if(!r){view='recipes';render();return}
+  var c=calc(S,r);
+  m.innerHTML='<button class="back" data-act="back">'+CH+'<span>الوصفات</span></button>'+
+  '<label class="fld"><span>اسم الوصفة</span><input id="rName" class="big" value="'+esc(r.name)+'" placeholder="مثال: كيك شوكولاتة"></label>'+
+  '<label class="fld"><span>عدد القطع التي تنتجها الوصفة</span><input id="rYield" dir="ltr" inputmode="decimal" value="'+(r.yield?r.yield:'')+'" placeholder="مثال: 12"></label>'+
+  '<h2 class="sec">مواد الوصفة (للدفعة كاملة)</h2><div id="lines">'+
+  (c.rows.length?c.rows.map(function(x,i){return lineH(x,'L'+i)}).join(''):'<p class="empty">لا توجد مواد. اضغط "إضافة مادة" واختر من المخزن.</p>')+'</div>'+
+  '<button class="add" data-act="pick" data-k="L">+ إضافة مادة</button>'+
+  '<h2 class="sec">مواد تُضاف لكل قطعة</h2>'+
+  '<p class="note" style="margin:0">الكمية هنا لقطعة واحدة، مثل 5 غم لوز على كل قطعة. كلفتها تُضاف إلى سعر القطعة.</p>'+
+  '<div id="plines">'+
+  (c.addRows.length?c.addRows.map(function(x,i){return lineH(x,'P'+i)}).join(''):'<p class="empty">لا توجد مواد للقطعة.</p>')+'</div>'+
+  '<p class="note" id="addSum" style="margin:8px 0 0;font-weight:500"></p>'+
+  '<button class="add" data-act="pick" data-k="P">+ إضافة مادة للقطعة</button>'+
+  '<div class="btns" style="margin-top:22px"><button class="btn" data-act="dupR">نسخ الوصفة</button><button class="btn danger" data-act="delR">حذف الوصفة</button></div>';
+  receipt(c);
+}
+function receipt(c){
+  var sub=view==='sub',s0=sub?curS():null;
+  $('#rcPerL').textContent=sub?('سعر '+(s0&&s0.unit==='mL'?'المل':'الغرام')):'سعر القطعة';
+  $('#rcTotal').innerHTML=money(c.total)+'<small>د.ع</small>';
+  $('#rcPer').innerHTML=c.per!=null?(sub?pr(c.per):money(c.per))+'<small>د.ع</small>':'<small>'+(sub?'أدخل الكمية الناتجة':'أدخل عدد القطع')+'</small>';
+  var s=$('#addSum');if(s)s.textContent=c.addPer>0?'كلفة المواد المضافة: '+money(c.addPer)+' د.ع لكل قطعة':'';
+  var w=$('#rcWarn');if(c.missing){w.hidden=false;w.textContent=c.missing+' من المواد بدون سعر ولم تُحسب'}else w.hidden=true;
+}
+/* ---------- sub-cookings ---------- */
+function renderSubs(m){
+  m.innerHTML='<div class="top"><h1>التحضيرات</h1><span>'+S.subs.length+' تحضير</span></div>'+
+  '<p class="note">التحضير هو كريمة أو صوص أو حشوة تصنعها بنفسك. احسب سعر غرامه هنا، فيظهر في المخزن وتستعمله داخل الوصفات.</p>'+
+  (S.subs.length?S.subs.map(function(s){var c=calc(S,s);
+    return '<button class="rcard" data-act="openS" data-id="'+s.id+'"><span class="nm">'+esc(s.name||'تحضير بدون اسم')+'</span>'+
+    '<span class="mt">'+s.lines.length+' مواد، الكلفة '+money(c.total)+' د.ع</span>'+
+    '<span class="per">'+(c.per!=null?'<b>'+pr(c.per)+'</b><small>د.ع / '+U[s.unit].s+'</small>':'<small>أدخل الكمية الناتجة</small>')+'</span></button>';
+  }).join(''):'<p class="empty">لا توجد تحضيرات بعد.</p>')+
+  '<button class="add" data-act="newS">+ تحضير جديد</button>';
+}
+function renderSub(m){
+  var s=curS();if(!s){view='subs';render();return}
+  var c=calc(S,s),u=U[s.unit];
+  m.innerHTML='<button class="back" data-act="backS">'+CH+'<span>التحضيرات</span></button>'+
+  '<label class="fld"><span>اسم التحضير</span><input id="sName" class="big" value="'+esc(s.name)+'" placeholder="مثال: كريم الفانيلا"></label>'+
+  '<div class="fld"><span>يُحسب سعره بـ</span><div class="seg" style="grid-template-columns:repeat(2,1fr)">'+
+  ['g','mL'].map(function(k){return '<button type="button" data-act="subUnit" data-u="'+k+'" aria-pressed="'+(s.unit===k)+'">'+U[k].n+'</button>'}).join('')+'</div></div>'+
+  '<label class="fld"><span>الكمية الناتجة من التحضير ('+u.s+')</span><input id="sYield" dir="ltr" inputmode="decimal" value="'+(s.yield?s.yield:'')+'" placeholder="مثال: 1000"></label>'+
+  '<h2 class="sec">المواد المستخدمة</h2><div id="lines">'+
+  (c.rows.length?c.rows.map(function(x,i){return lineH(x,'L'+i)}).join(''):'<p class="empty">لا توجد مواد. اضغط "إضافة مادة" واختر من المخزن.</p>')+'</div>'+
+  '<button class="add" data-act="pick" data-k="L">+ إضافة مادة</button>'+
+  '<p class="note" style="margin-top:14px">يظهر هذا التحضير في المخزن باسمه وسعر '+(s.unit==='mL'?'المل':'الغرام')+'، وتضيفه إلى أي وصفة مثل بقية المواد.</p>'+
+  '<div class="btns"><button class="btn danger" data-act="delS">حذف التحضير</button></div>';
+  receipt(c);
+}
+function pickSheet(){
+  sheet('<h3>اختر مادة من المخزن</h3><div class="search"><input id="pq" type="search" placeholder="ابحث عن مادة" aria-label="بحث"></div><ul class="ledger pick" id="pickList"></ul>');
+  pickList('');setTimeout(function(){var f=$('#pq');if(f)f.focus()},60);
+}
+function pickList(qs){
+  var q=norm(qs);
+  var list=S.items.filter(function(i){return !i.hidden&&!blocked(i)&&(!q||norm(i.name+' '+i.note).indexOf(q)>-1)});
+  $('#pickList').innerHTML=list.length?list.map(function(i){
+    return '<li><button class="item" data-act="addLine" data-id="'+i.id+'"><span class="nm">'+esc(i.name)+(i.sub?'<span class="tag">تحضير</span>':'')+'</span><span class="nt"></span><span class="pr">'+
+    (i.price!=null?'<span class="pv">'+pr(i.price)+'</span><span class="pu">د.ع / '+U[i.unit].s+'</span>':'<span class="np">بدون سعر</span>')+'</span></button></li>';
+  }).join(''):'<li><p class="empty">لا توجد مادة بهذا الاسم.</p></li>';
+}
+
+/* ---------- PDF ---------- */
+var H2C='libs/html2canvas.min.js',JSP='libs/jspdf.umd.min.js',libs={},pdfBusy=false;
+function loadLib(src){return libs[src]||(libs[src]=new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){delete libs[src];rej(new Error('lib'))};document.head.appendChild(s)}))}
+function fileName(n){return (String(n||'').replace(/[\\\/:*?"<>|]/g,'').trim()||'وصفة')}
+function today(){var d=new Date();return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()}
+function pdfRows(rows){
+  return rows.map(function(x){var it=x.it;
+    return '<tr><td>'+nf(+x.l.qty||0,3)+' '+(it?U[it.unit].s:'')+' '+(it?esc(it.name):'مادة محذوفة')+'</td><td class="c">'+(x.p!=null?money(x.c):'—')+'</td></tr>'}).join('');
+}
+function pdfBlock(r,isSub){
+  var c=calc(S,r),u=U[r.unit||'g'].s;
+  var o='<div class="rb"><table class="sh"><tbody><tr class="hd"><td colspan="2">'+esc(r.name||(isSub?'تحضير':'وصفة'))+'</td></tr>'+pdfRows(c.rows);
+  if(isSub){
+    o+='<tr class="sm"><td>مجموع الكلفة</td><td class="c">'+money(c.total)+'</td></tr>'+
+       '<tr class="sm"><td>الكمية الناتجة</td><td class="c">'+(r.yield?nf(r.yield,3)+' '+u:'—')+'</td></tr>'+
+       '<tr class="fn"><td>سعر '+(r.unit==='mL'?'المل':'الغرام')+' الواحد</td><td class="c">'+(c.per!=null?pr(c.per):'—')+'</td></tr>';
+  }else{
+    o+='<tr class="sm"><td>مجموع كلفة الدفعة</td><td class="c">'+money(c.batch)+'</td></tr>'+
+       '<tr class="sm"><td>عدد القطع</td><td class="c">'+(r.yield?nf(r.yield,3):'—')+'</td></tr>';
+    if(c.addRows.length){
+      o+='<tr class="sm"><td>كلفة القطعة من الدفعة</td><td class="c">'+(c.base!=null?money(c.base):'—')+'</td></tr>'+
+         c.addRows.map(function(x){var it=x.it;return '<tr class="ex"><td>'+nf(+x.l.qty||0,3)+' '+(it?U[it.unit].s:'')+' '+(it?esc(it.name):'مادة محذوفة')+' (لكل قطعة)</td><td class="c">'+(x.p!=null?money(x.c):'—')+'</td></tr>'}).join('');
+    }
+    o+='<tr class="fn"><td>كلفة القطعة الواحدة</td><td class="c">'+(c.per!=null?money(c.per):'—')+'</td></tr>';
+  }
+  if(c.missing)o+='<tr><td colspan="2" class="wn">تنبيه: '+c.missing+' من المواد بدون سعر ولم تُحسب.</td></tr>';
+  return o+'</tbody></table></div>';
+}
+function pdfRecipesDoc(rl,sl){
+  var o='<div class="pw"><div class="ttl"><h1>الوصفات والتحضيرات</h1><span>'+today()+'</span></div>';
+  if(rl.length)o+='<h2>الوصفات</h2>'+rl.map(function(x){return pdfBlock(x.r,false)}).join('');
+  if(sl.length)o+='<h2>التحضيرات</h2>'+sl.map(function(x){return pdfBlock(x.r,true)}).join('');
+  return o+'</div>';
+}
+function pdfStockDoc(){
+  var items=S.items.filter(function(i){return !i.hidden});
+  return '<div class="pw"><div class="ttl"><h1>المخزن</h1><span>'+items.length+' مادة، '+today()+'</span></div>'+
+  '<table class="sh"><tbody><tr class="hd"><td>المادة</td><td class="pc">الوحدة</td><td class="c">السعر لكل وحدة</td><td class="nt" style="color:#fff;font-size:14px">ملاحظة الشراء</td></tr>'+
+  items.map(function(i){return '<tr><td>'+esc(i.name)+(i.sub?' (تحضير)':'')+'</td><td class="pc">'+U[i.unit].n+'</td><td class="c">'+(i.price!=null?pr(i.price):'—')+'</td><td class="nt">'+esc(i.note||'')+'</td></tr>'}).join('')+
+  '</tbody></table></div>';
+}
+async function makePdf(sections,name){
+  if(pdfBusy)return;pdfBusy=true;toast('جاري تجهيز الملف...');
+  var root=null;
+  try{
+    await loadLib(H2C);await loadLib(JSP);
+    root=document.createElement('div');root.className='pdfroot';root.innerHTML=sections.join('');document.body.appendChild(root);
+    try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+    var SC=2,PH=1123,M=40,CH=PH-2*M;
+    var top0=root.getBoundingClientRect().top;
+    var forced=[].slice.call(root.querySelectorAll('.rb')).slice(1).map(function(el){return el.getBoundingClientRect().top-top0});
+    var soft=[].slice.call(root.querySelectorAll('tr')).map(function(el){return el.getBoundingClientRect().bottom-top0});
+    var H=root.scrollHeight;
+    var cv=await window.html2canvas(root,{scale:SC,backgroundColor:'#ffffff',logging:false,windowWidth:794,onclone:function(doc,el){el.style.position='static';el.style.left='0'}});
+    var JS=window.jspdf.jsPDF,pdf=new JS({unit:'pt',format:'a4',orientation:'portrait'});
+    var pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
+    var start=0,n=0;
+    while(start<H-2){
+      var end=Math.min(start+CH,H);
+      if(end<H){
+        var f=forced.filter(function(t){return t>start+CH*0.25&&t<=end});
+        if(f.length)end=Math.max.apply(null,f);
+        else{var s=soft.filter(function(t){return t>start+CH*0.35&&t<=end});if(s.length)end=Math.max.apply(null,s)}
+      }
+      var sy=Math.round(start*SC),sh=Math.min(Math.round((end-start)*SC),cv.height-sy);
+      var pc=document.createElement('canvas');pc.width=cv.width;pc.height=PH*SC;
+      var g=pc.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
+      g.drawImage(cv,0,sy,cv.width,sh,0,M*SC,cv.width,sh);
+      if(n>0)pdf.addPage();
+      pdf.addImage(pc.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,ph);
+      n++;start=end;
+    }
+    fileSheet(pdf.output('blob'),name);
+  }catch(e){toast('تعذر تجهيز الملف')}
+  finally{if(root)root.remove();pdfBusy=false}
+}
+/* ---------- files ---------- */
+var BKEY='kitchenCost.backupAt',pending=null,readyFile=null;
+function getBk(){try{return +localStorage.getItem(BKEY)||0}catch(e){return +window.__bk||0}}
+function setBk(){window.__bk=Date.now();try{localStorage.setItem(BKEY,String(Date.now()))}catch(e){}}
+var LKEY='kitchenCost.lift';
+function getLift(){try{return localStorage.getItem(LKEY)==='1'}catch(e){return !!window.__lift}}
+function setLift(on){window.__lift=on;try{localStorage.setItem(LKEY,on?'1':'0')}catch(e){}applyLift()}
+function applyLift(){document.documentElement.style.setProperty('--lift',getLift()?'64px':'0px')}
+function p2(n){return (n<10?'0':'')+n}
+async function shareFile(blob,name){
+  try{
+    var file=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}
+  }catch(e){if(e&&e.name==='AbortError')return false}
+  try{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);toast('تم تنزيل الملف');return true}
+  catch(e){toast('تعذر حفظ الملف');return false}
+}
+function fileSheet(blob,name){
+  readyFile={blob:blob,name:name};
+  sheet('<h3>الملف جاهز</h3><p class="note">'+esc(name)+'</p><div class="btns"><button class="btn primary" data-act="saveFile">حفظ أو مشاركة</button><button class="btn" data-act="closeSheet">إغلاق</button></div>');
+}
+function importText(t){
+  try{var d=JSON.parse(t);if(!d||!Array.isArray(d.items)||!Array.isArray(d.recipes))throw 0;
+    pending=d;var subs=Array.isArray(d.subs)?d.subs.length:0;
+    sheet('<h3>استعادة النسخة؟</h3><p class="note">النسخة فيها '+d.items.length+' مادة، و'+d.recipes.length+' وصفة، و'+subs+' تحضير. ستحل مكان البيانات الحالية على هذا الجهاز.</p>'+
+    '<div class="btns"><button class="btn primary" data-act="doRestore">استعادة</button><button class="btn" data-act="closeSheet">إلغاء</button></div>');
+  }catch(e){toast('الملف غير صالح. اختر نسخة احتياطية من هذا التطبيق')}
+}
+/* ---------- data ---------- */
+function renderData(m){
+  var bk=getBk();
+  m.innerHTML='<div class="top"><h1>البيانات</h1></div>'+
+  '<p class="note">بياناتك محفوظة في ذاكرة هذا التطبيق على هذا الهاتف فقط. تضيع إذا حذفت التطبيق أو مسحت بيانات الموقع أو غيّرت الهاتف، لذلك خذ نسخة احتياطية بانتظام.</p>'+
+  '<p class="note" id="stState"></p>'+
+  '<p class="note">'+S.items.length+' مادة في المخزن، و'+S.recipes.length+' وصفة، و'+S.subs.length+' تحضير.</p>'+
+  '<h2 class="sec">تنزيل PDF</h2>'+
+  '<button class="btn primary block" data-act="pdfEverything">تنزيل الوصفات والتحضيرات PDF</button>'+
+  '<p class="note" style="margin:6px 0 12px">كل وصفة وكل تحضير بمكوناتها وكلفتها وكلفة القطعة، في ملف واحد.</p>'+
+  '<button class="btn primary block" data-act="pdfStock">تنزيل المخزن PDF</button>'+
+  '<p class="note" style="margin-top:6px">كل مواد المخزن مع سعر الوحدة وملاحظة الشراء، في ملف مستقل.</p>'+
+  '<h2 class="sec">نسخة احتياطية</h2>'+
+  '<p class="note" style="'+(bk&&Date.now()-bk<7*864e5?'':'color:var(--warn);font-weight:500')+'">'+(bk?'آخر نسخة: '+new Date(bk).toLocaleDateString('en-GB'):'لم تأخذ نسخة بعد.')+'</p>'+
+  '<button class="btn primary block" data-act="bkFile">حفظ نسخة في الملفات</button>'+
+  '<p class="note" style="margin-top:6px">يفتح قائمة المشاركة: اختر "حفظ في الملفات" أو أرسلها لنفسك.</p>'+
+  '<button class="btn block" data-act="exp">نسخ البيانات كنص</button>'+
+  '<label class="fld" id="expBox" hidden style="margin-top:10px"><span>الصق هذا النص في ملاحظات أو أرسله لنفسك</span><textarea id="exp" readonly></textarea></label>'+
+  '<h2 class="sec">استعادة</h2>'+
+  '<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden>'+
+  '<button class="btn block" data-act="pickFile">استعادة من ملف</button>'+
+  '<label class="fld" style="margin-top:12px"><span>أو الصق النص هنا</span><textarea id="imp" placeholder="{...}"></textarea></label>'+
+  '<button class="btn block" data-act="imp">استعادة من النص</button>'+
+  '<h2 class="sec">الشريط السفلي</h2>'+
+  '<p class="note">إذا غطّت شارة من موقع الاستضافة أزرار الأسفل، ارفع الشريط فوقها.</p>'+
+  '<div class="seg" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-act="lift" data-v="0" aria-pressed="'+(!getLift())+'">عادي</button><button type="button" data-act="lift" data-v="1" aria-pressed="'+getLift()+'">مرفوع</button></div>'+
+  '<h2 class="sec">البدء من جديد</h2>'+
+  '<p class="note">يمسح كل التعديلات والوصفات ويعيد قائمة المخزن الأصلية من ملف PDF.</p>'+
+  '<button class="btn danger block" data-act="reset">إعادة القائمة الأصلية</button>';
+  try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(function(p){var e=$('#stState');if(e)e.textContent=p?'حماية التخزين من الحذف التلقائي: مفعّلة.':'حماية التخزين من الحذف التلقائي غير مؤكدة، فالنسخة الاحتياطية مهمة.'})}catch(e){}
+}
+function doExport(){
+  var t=JSON.stringify(S);setBk();$('#expBox').hidden=false;var ta=$('#exp');ta.value=t;ta.focus();ta.select();
+  var done=function(){toast('تم النسخ')};
+  try{navigator.clipboard.writeText(t).then(done,function(){toast('حدد النص وانسخه يدوياً')})}catch(e){toast('حدد النص وانسخه يدوياً')}
+}
+function doImport(){importText($('#imp').value)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  if(e.target.id==='layer'){closeSheet();return}
+  var b=e.target.closest('[data-act]');if(!b)return;
+  var a=b.dataset.act,r;
+  switch(a){
+    case 'tab':go(b.dataset.v);break;
+    case 'sort':if(b.dataset.w==='recipes')recSort=b.dataset.k;else stockSort=b.dataset.k;render();break;
+    case 'chip':chip=b.dataset.k;render();break;
+    case 'newItem':itemSheet(null);break;
+    case 'editItem':itemSheet(b.dataset.id);break;
+    case 'closeSheet':closeSheet();break;
+    case 'unit':sheetUnit=b.dataset.u;unitUI();break;
+    case 'calcPrice':calcPrice();break;
+    case 'saveItem':saveItem();break;
+    case 'delItem':confirmBtn(b,delItem);break;
+    case 'openR':go('recipe',b.dataset.id);break;
+    case 'back':go('recipes');break;
+    case 'backS':go('subs');break;
+    case 'pdfEverything':
+      if(!S.recipes.length&&!S.subs.length){toast('لا توجد وصفات ولا تحضيرات');break}
+      var RL=sortBy(S.recipes.map(function(x){return {r:x,c:calc(S,x)}}),recSort,function(x){return x.c.per}),SL=S.subs.map(function(x){return {r:x,c:calc(S,x)}});
+      makePdf([pdfRecipesDoc(RL,SL)],'الوصفات والتحضيرات.pdf');break;
+    case 'pdfStock':makePdf([pdfStockDoc()],'المخزن.pdf');break;
+    case 'lift':setLift(b.dataset.v==='1');render();break;
+    case 'saveFile':if(readyFile)shareFile(readyFile.blob,readyFile.name);break;
+    case 'bkFile':var dt=new Date();shareFile(new Blob([JSON.stringify(S)],{type:'application/json'}),'kitchen-cost-backup-'+dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate())+'.json').then(function(ok){if(ok){setBk();render()}});break;
+    case 'pickFile':$('#impFile').click();break;
+    case 'doRestore':if(pending){S=pending;S.subs=S.subs||[];pending=null;save();closeSheet();go('stock');toast('تمت الاستعادة')}break;
+    case 'openS':closeSheet();go('sub',b.dataset.id);break;
+    case 'newS':r={id:uid(),name:'',unit:'g',yield:'',lines:[]};S.subs.unshift(r);save();go('sub',r.id);setTimeout(function(){var n=$('#sName');if(n)n.focus()},60);break;
+    case 'subUnit':curS().unit=b.dataset.u;save();render();break;
+    case 'delS':confirmBtn(b,function(){
+      var s=curS(),it=itemOfSub(s.id);
+      if(it&&usedItem(it.id)){toast('هذا التحضير مستخدم في وصفة. احذفه منها أولاً');return}
+      S.subs=S.subs.filter(function(x){return x.id!==s.id});S.items=S.items.filter(function(i){return i.sub!==s.id});save();go('subs');toast('تم حذف التحضير')});break;
+    case 'newR':r={id:uid(),name:'',yield:'',lines:[]};S.recipes.unshift(r);save();go('recipe',r.id);setTimeout(function(){var n=$('#rName');if(n)n.focus()},60);break;
+    case 'dupR':r=curR();var c2=JSON.parse(JSON.stringify(r));c2.id=uid();c2.name=(r.name||'وصفة')+' (نسخة)';S.recipes.unshift(c2);save();go('recipe',c2.id);toast('تم نسخ الوصفة');break;
+    case 'delR':confirmBtn(b,function(){S.recipes=S.recipes.filter(function(x){return x.id!==cur});save();go('recipes');toast('تم حذف الوصفة')});break;
+    case 'pick':pickKind=b.dataset.k||'L';pickSheet();break;
+    case 'addLine':
+      r=curObj();var arr=arrOf(r,pickKind),ex=-1;arr.forEach(function(l,i){if(l.item===b.dataset.id)ex=i});
+      if(ex<0){arr.push({item:b.dataset.id,qty:0});ex=arr.length-1;save()}
+      closeSheet();render();
+      setTimeout(function(){var q=document.querySelector('[data-qty="'+pickKind+ex+'"]');if(q){q.scrollIntoView({block:'center'});q.focus()}},60);break;
+    case 'rmLine':r=curObj();arrOf(r,b.dataset.key).splice(+b.dataset.key.slice(1),1);save();render();break;
+    case 'exp':doExport();break;
+    case 'imp':doImport();break;
+    case 'reset':confirmBtn(b,function(){S=seedState();save();render();toast('تمت إعادة القائمة الأصلية')});break;
+  }
+});
+document.addEventListener('input',function(e){
+  var t=e.target,r;
+  if(t.id==='q'){stockQ=t.value;stockList()}
+  else if(t.id==='pq'){pickList(t.value)}
+  else if(t.id==='rName'){curR().name=t.value;save()}
+  else if(t.id==='rYield'){r=curR();var y=num(t.value);r.yield=isNaN(y)?'':y;save();receipt(calc(S,r))}
+  else if(t.id==='sName'){curS().name=t.value;save()}
+  else if(t.id==='sYield'){r=curS();var y2=num(t.value);r.yield=isNaN(y2)?'':y2;save();receipt(calc(S,r))}
+  else if(t.dataset&&t.dataset.qty!==undefined){
+    var key=t.dataset.qty;r=curObj();var i=+key.slice(1),v=num(t.value);arrOf(r,key)[i].qty=isNaN(v)?0:v;save();
+    var c=calc(S,r),row=(key.charAt(0)==='P'?c.addRows:c.rows)[i],el=document.querySelector('[data-cost="'+key+'"]');
+    if(el)el.textContent=row.p!=null?money(row.c):'—';receipt(c);
+  }
+});
+document.addEventListener('change',function(e){
+  if(e.target.id!=='impFile'||!e.target.files||!e.target.files[0])return;
+  var rd=new FileReader();rd.onload=function(){importText(String(rd.result))};rd.onerror=function(){toast('تعذر قراءة الملف')};rd.readAsText(e.target.files[0]);e.target.value='';
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#layer').hidden)closeSheet()});
+
+try{document.documentElement.setAttribute('lang','ar');document.documentElement.setAttribute('dir','rtl')}catch(e){}
+try{localStorage.removeItem('kitchenCost.lock')}catch(e){}
+load();applyLift();render();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}catch(e){}
+})();
+</script>
+
+</body></html>
